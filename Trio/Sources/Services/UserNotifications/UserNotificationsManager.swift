@@ -237,6 +237,11 @@ extension BaseUserNotificationsManager: UNUserNotificationCenterDelegate {
             return
         }
 
+        // Pod change follow-up link (Feature Settings → Pod Change Link).
+        if PodChangeLink.handle(userInfo: userInfo) {
+            return
+        }
+
         // Handle quick snooze actions (from notification action buttons).
         if let quickAction = NotificationResponseAction(rawValue: response.actionIdentifier) {
             Task { @MainActor [weak self] in

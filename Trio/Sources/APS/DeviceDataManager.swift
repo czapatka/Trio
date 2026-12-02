@@ -536,8 +536,24 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
         errorSubject.send(error)
     }
 
+    /// After a new Omnipod is paired, offers the user's optional pod change link
+    /// (Feature Settings → Pod Change Link). Does nothing if no link is set.
+    private func notifyPodChangeLinkIfNeeded(manager: PumpManager, events: [NewPumpEvent]) {
+        let podChanged = events.contains { event in
+            if case .replaceComponent(componentType: .pump)? = event.type { return true }
+            return false
+        }
+        guard podChanged, let omni = manager as? OmniPumpManager, let podState = omni.state.podState else { return }
+        PodChangeLink.notifyPodChanged(pod: PodChangeLink.PodInfo(
+            lot: podState.printedLot,
+            tid: podState.sequenceNumber,
+            podType: podState.podTypeDescription,
+            activatedAt: podState.activatedAt
+        ))
+    }
+
     func pumpManager(
-        _: PumpManager,
+        _ manager: PumpManager,
         hasNewPumpEvents events: [NewPumpEvent],
         lastReconciliation _: Date?,
         replacePendingEvents: Bool,
@@ -561,6 +577,7 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
                 )
                 lastEventDate = events.last?.date
                 completion(nil)
+                notifyPodChangeLinkIfNeeded(manager: manager, events: events)
                 // the pump withdrew these events; remove their NS treatments
                 if !purgedUploadedIds.isEmpty, let nightscoutManager = resolver?.resolve(NightscoutManager.self) {
                     // detached: remote cleanup must not delay the next event batch
